@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIAKAD Cyber Audit Monitor</title>
+<meta name="description" content="Dashboard pemantauan serangan siber SIAKAD untuk Manajer Audit TI, deteksi anomali Isolation Forest, pemetaan COBIT 2019 DSS05.">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+:root{--bg:#070d1a;--panel:#0e1729;--panel2:#13203a;--line:#1f2f4d;--text:#e6edf7;--mute:#8396b5;--accent:#38bdf8;--ok:#22c55e;--warn:#f59e0b;--high:#f97316;--crit:#ef4444;--violet:#a78bfa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 'Plus Jakarta Sans',system-ui,sans-serif;min-height:100vh}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.top{display:flex;align-items:center;gap:16px;padding:14px 22px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#0b1730,#070d1a);position:sticky;top:0;z-index:5}
+.logo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.35)}
+.top h1{margin:0;font-size:17px;letter-spacing:.2px}.top small{color:var(--mute);font-size:12px}
+.sp{flex:1}
+.pill{padding:6px 12px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid;white-space:nowrap}
+.pill.ok{color:var(--ok);border-color:rgba(34,197,94,.4);background:rgba(34,197,94,.08)}
+.pill.warn{color:var(--warn);border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.08)}
+.pill.crit{color:#fff;border-color:var(--crit);background:var(--crit);animation:blink 1s infinite}
+@keyframes blink{50%{box-shadow:0 0 0 6px rgba(239,68,68,.25)}}
+.clock{font-size:13px;color:var(--mute)}
+.wrap{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:calc(100vh - 69px)}
+aside{border-right:1px solid var(--line);padding:18px;background:#0a1222;display:flex;flex-direction:column;gap:16px}
+.lbl{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+select,input[type=range]{width:100%}
+select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 12px;cursor:pointer;width:100%;display:flex;align-items:center;justify-content:center;gap:8px}
+.b1{background:var(--accent);color:#04121f}.b1.stop{background:var(--crit);color:#fff}
+.b2{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+button:hover{filter:brightness(1.1)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12px;color:var(--mute)}
+.box b{color:var(--text)}
+.engine{display:flex;gap:8px;align-items:flex-start}
+.dot{width:9px;height:9px;border-radius:50%;margin-top:4px;flex:none}
+main{padding:18px 22px;display:grid;gap:16px;align-content:start;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
+.k .t{font-size:11px;color:var(--mute);font-weight:700;letter-spacing:.8px;text-transform:uppercase}
+.k .v{font-size:26px;font-weight:800;margin-top:4px}.k .s{font-size:11px;color:var(--mute)}
+.row{display:grid;gap:16px}
+.r1{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.r2{grid-template-columns:repeat(3,minmax(0,1fr))}.r3{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.card h3{margin:0 0 10px;font-size:13px;letter-spacing:.4px;display:flex;align-items:center;gap:8px}
+.card h3 span{margin-left:auto;font-size:11px;color:var(--mute);font-weight:500}
+.ch{position:relative;height:230px}.ch.sm{height:200px}
+.gauge{position:relative;height:150px}
+.gv{position:absolute;inset:auto 0 8px;text-align:center}
+.gv b{font-size:34px;display:block;line-height:1}.gv small{color:var(--mute)}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.stat div{background:var(--panel2);border-radius:10px;padding:8px 10px;font-size:11px;color:var(--mute)}
+.stat b{display:block;font-size:16px;color:var(--text)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--mute);text-align:left;padding:8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+td{padding:7px 8px;border-bottom:1px solid rgba(31,47,77,.6);white-space:nowrap}
+.feed{max-height:300px;overflow:auto}
+tr.new{animation:flash 1.2s}
+@keyframes flash{from{background:rgba(239,68,68,.25)}}
+.sev{padding:2px 8px;border-radius:6px;font-weight:700;font-size:11px}
+.Kritis{background:rgba(239,68,68,.18);color:#fca5a5}.Tinggi{background:rgba(249,115,22,.18);color:#fdba74}.Sedang{background:rgba(245,158,11,.15);color:#fcd34d}
+.bar{height:6px;border-radius:3px;background:var(--panel2);width:70px;display:inline-block;vertical-align:middle;margin-right:6px;overflow:hidden}
+.bar i{display:block;height:100%}
+.ctl td{white-space:normal;vertical-align:top}.r3 .card{overflow-x:auto}
+.st{font-weight:700;font-size:11px;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.st.Efektif{background:rgba(34,197,94,.15);color:#86efac}.st.Perhatian{background:rgba(245,158,11,.15);color:#fcd34d}.st.Kritis{background:rgba(239,68,68,.18);color:#fca5a5}
+.temuan{font-size:12.5px;color:#c9d5e8;display:grid;gap:8px}
+.temuan p{margin:0;padding:9px 11px;border-left:3px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+.empty{color:var(--mute);text-align:center;padding:22px}
+@media(max-width:1200px){.kpis{grid-template-columns:repeat(3,1fr)}.r2{grid-template-columns:1fr 1fr}.r1,.r3{grid-template-columns:1fr}}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}.r1,.r2,.r3,.kpis{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.r1,.r3{grid-template-columns:minmax(0,1fr)}.top small{display:block}.clock{display:none}aside{border-right:0;border-bottom:1px solid var(--line)}.kpis,.r2{grid-template-columns:1fr 1fr}main{padding:14px 16px}.top{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg></div>
+  <div><h1>SIAKAD Cyber Audit Monitor</h1><small>Pemantauan serangan siber real-time untuk Manajer Audit TI · COBIT 2019 DSS05</small></div>
+  <div class="sp"></div>
+  <span class="clock mono" id="clock">--:--:--</span>
+  <span class="pill ok" id="pill">● SISTEM AMAN</span>
+</header>
+<div class="wrap">
+<aside>
+  <div><div class="lbl">Kontrol Simulasi</div>
+    <button class="b1" id="btnRun">▶ Mulai Pemantauan</button></div>
+  <div><div class="lbl">Skenario Trafik</div>
+    <select id="mode">
+      <option value="normal">Normal (aktivitas mahasiswa)</option>
+      <option value="campuran" selected>Campuran (normal + serangan acak)</option>
+      <option value="ddos">Serangan DDoS / Flooding</option>
+      <option value="brute">Serangan Brute Force Login</option>
+      <option value="exfil">Eksfiltrasi Data Nilai</option>
+    </select></div>
+  <div><div class="lbl">Kecepatan: <span id="spdv">1</span> event/detik</div>
+    <input type="range" id="spd" min="1" max="5" value="1"></div>
+  <button class="b2" id="btnCsv">⬇ Unduh Log Insiden (CSV)</button>
+  <button class="b2" id="btnReset">↺ Reset Data</button>
+  <div class="box engine"><span class="dot" id="engDot" style="background:var(--warn)"></span>
+    <div><b id="engName">Menghubungkan ke backend…</b><br><span id="engDesc">Memeriksa model deteksi di server.</span></div></div>
+  <div class="box"><b>Fitur yang dinilai model</b><br>Request per menit, gagal login, volume unduhan (MB), dan asal IP (lokal kampus atau luar/VPN).</div>
+  <div class="box" style="margin-top:auto">Data trafik adalah simulasi untuk keperluan pembelajaran. Alamat IP memakai rentang dokumentasi (RFC 5737).</div>
+</aside>
+<main>
+  <section class="kpis">
+    <div class="card k"><div class="t">Total Request</div><div class="v mono" id="kReq">0</div><div class="s" id="kEv">0 event dipantau</div></div>
+    <div class="card k"><div class="t">Anomali Terdeteksi</div><div class="v mono" style="color:var(--crit)" id="kAn">0</div><div class="s" id="kRate">0% dari seluruh event</div></div>
+    <div class="card k"><div class="t">IP Diblokir</div><div class="v mono" style="color:var(--high)" id="kBlk">0</div><div class="s">Otomatis saat tingkat Tinggi/Kritis</div></div>
+    <div class="card k"><div class="t">Insiden Kritis</div><div class="v mono" style="color:var(--violet)" id="kCrit">0</div><div class="s">Perlu eskalasi ke CISO</div></div>
+    <div class="card k"><div class="t">Waktu Deteksi</div><div class="v mono" style="color:var(--accent)" id="kMttd">– ms</div><div class="s">Rata-rata waktu penilaian model</div></div>
+  </section>
+
+  <section class="row r1">
+    <div class="card"><h3>📈 Trafik Request per Menit <span>titik merah = anomali</span></h3><div class="ch"><canvas id="cTraffic"></canvas></div></div>
+    <div class="card"><h3>🛡 Security Score</h3>
+      <div class="gauge"><canvas id="cGauge"></canvas><div class="gv"><b class="mono" id="gVal">100</b><small id="gTxt">Postur keamanan baik</small></div></div>
+      <div class="stat"><div>Skor risiko terakhir<b class="mono" id="sLast">–</b></div><div>Serangan terbanyak<b id="sTop">–</b></div></div>
+    </div>
+  </section>
+
+  <section class="row r2">
+    <div class="card"><h3>🎯 Jenis Serangan</h3><div class="ch sm"><canvas id="cType"></canvas></div></div>
+    <div class="card"><h3>⚠ Tingkat Keparahan</h3><div class="ch sm"><canvas id="cSev"></canvas></div></div>
+    <div class="card"><h3>🌐 Top IP Penyerang</h3><div class="ch sm"><canvas id="cIp"></canvas></div></div>
+  </section>
+
+  <section class="card"><h3>🚨 Live Threat Feed <span id="feedInfo">50 insiden terbaru</span></h3>
+    <div class="feed"><table>
+      <thead><tr><th>Waktu</th><th>IP Sumber</th><th>Asal</th><th>Req/mnt</th><th>Gagal Login</th><th>Volume</th><th>Skor Risiko</th><th>Jenis Serangan</th><th>Tingkat</th><th>Tindakan Otomatis</th></tr></thead>
+      <tbody id="feed"><tr><td colspan="10" class="empty">Belum ada aktivitas mencurigakan. Pilih skenario lalu tekan Mulai Pemantauan.</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="row r3">
+    <div class="card"><h3>📋 Pemetaan Kontrol COBIT 2019 DSS05 <span>status diperbarui otomatis</span></h3>
+      <table class="ctl"><thead><tr><th>Praktik</th><th>Indikator yang dipantau</th><th>Event</th><th>Status</th></tr></thead><tbody id="ctl"></tbody></table></div>
+    <div class="card"><h3>🧾 Ringkasan untuk Manajer Audit TI</h3><div class="temuan" id="temuan"></div></div>
+  </section>
+</main>
+</div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const C = {crit:'#ef4444',high:'#f97316',warn:'#f59e0b',ok:'#22c55e',acc:'#38bdf8',vio:'#a78bfa',mute:'#8396b5',line:'#1f2f4d'};
+Chart.defaults.color = C.mute; Chart.defaults.borderColor = C.line;
+Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif";
+
+// ---------- Mesin penilai: Isolation Forest di backend FastAPI, cadangan aturan JavaScript ----------
+const SESI = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/[^\w-]/g, '');
+let engine = 'js';
+function setEngine(e, info){
+  engine = e;
+  $('engDot').style.background = e === 'api' ? C.ok : C.warn;
+  $('engName').textContent = e === 'api' ? 'Isolation Forest (backend Python) aktif' : 'Mode mandiri (aturan JavaScript)';
+  $('engDesc').innerHTML = e === 'api'
+    ? `Setiap event dikirim ke <span class="mono">POST /api/nilai</span> dan dinilai ${info ? info.model + ' yang dilatih dengan ' + info.data_latih.toLocaleString('id-ID') + ' data normal' : 'model di server'}. <a href="docs" target="_blank" style="color:var(--accent)">Lihat API</a>`
+    : 'Backend tidak terjangkau, jadi penilaian memakai aturan ambang yang meniru model.';
+}
+async function cekBackend(){
+  if (!location.protocol.startsWith('http')) return setEngine('js');
+  try { const r = await fetch('api/info'); if (!r.ok) throw 0; setEngine('api', await r.json()); }
+  catch (err) { setEngine('js'); }
+}
+function jenis(req, gagal, vol){ return gagal >= 5 ? 'Brute Force Login' : vol >= 40 ? 'Eksfiltrasi Data' : req >= 100 ? 'DDoS / Flooding' : 'Anomali Lain'; }
+function tingkat(s){ return s >= 85 ? 'Kritis' : s >= 70 ? 'Tinggi' : 'Sedang'; }
+function nilaiJS(e){
+  const x = Math.max((e.req - 40) * 0.25, (e.gagal - 1) * 7, (e.vol - 8) * 0.35);
+  const skor = x > 0 ? Math.min(100, Math.round(30 + x + (e.lokal ? 0 : 8))) : Math.round(Math.random() * 18 + (e.lokal ? 0 : 8));
+  const anomali = skor >= 55;
+  return {skor, anomali, jenis: anomali ? jenis(e.req, e.gagal, e.vol) : 'Normal', tingkat: anomali ? tingkat(skor) : 'Aman'};
+}
+async function nilai(e){
+  if (engine === 'api') {
+    try {
+      const r = await fetch('api/nilai', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({sesi:SESI, waktu:e.waktu, ip:e.ip, asal:e.asal, req:e.req, gagal:e.gagal, vol:e.vol, lokal:e.lokal})});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    } catch (err) { console.warn('Backend tidak menjawab, beralih ke mode mandiri', err); setEngine('js'); }
+  }
+  return nilaiJS(e);
+}
+
+// ---------- Generator trafik simulasi ----------
+const R = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const F = (a, b) => +(Math.random() * (b - a) + a).toFixed(2);
+const PENYERANG = [['203.0.113.45','Luar negeri'],['198.51.100.17','Luar negeri'],['192.0.2.88','VPN publik'],['203.0.113.201','Luar negeri'],['198.51.100.230','VPN publik'],['192.0.2.9','Luar negeri']];
+function buatEvent(){
+  const m = $('mode').value;
+  let j = 'normal';
+  if (m === 'campuran') j = Math.random() < 0.35 ? ['ddos','brute','exfil'][R(0,2)] : 'normal';
+  else if (m !== 'normal') j = Math.random() < 0.8 ? m : 'normal';
+  const e = {waktu: new Date().toLocaleTimeString('id-ID')};
+  if (j === 'normal') {
+    const lok = Math.random() < 0.9;
+    Object.assign(e, {req:R(5,38), gagal:Math.random() > .96 ? 1 : 0, vol:F(.5,8), lokal:lok ? 1 : 0,
+      ip: lok ? `10.10.${R(1,40)}.${R(2,250)}` : `192.0.2.${R(100,199)}`, asal: lok ? 'Jaringan kampus' : 'VPN mahasiswa'});
+  } else {
+    // separuh serangan berasal dari penyerang yang sama (persisten), separuh dari IP baru
+    const p = Math.random() < 0.5 ? PENYERANG[R(0, PENYERANG.length - 1)]
+      : [[`203.0.113.${R(2,254)}`,'Luar negeri'],[`198.51.100.${R(2,254)}`,'VPN publik']][R(0,1)];
+    const v = {ddos:[R(200,320),R(0,2),F(2,12)], brute:[R(25,55),R(6,14),F(.5,3)], exfil:[R(60,110),R(0,1),F(80,230)]}[j];
+    Object.assign(e, {req:v[0], gagal:v[1], vol:v[2], lokal:0, ip:p[0], asal:p[1]});
+  }
+  return e;
+}
+
+// ---------- Grafik ----------
+const traffic = new Chart($('cTraffic'), {type:'line',
+  data:{labels:[], datasets:[{label:'Request/menit', data:[], borderColor:C.acc, backgroundColor:'rgba(56,189,248,.12)', fill:true, tension:.35, borderWidth:2,
+    pointRadius:[], pointBackgroundColor:[], pointBorderColor:[]}]},
+  options:{responsive:true, maintainAspectRatio:false, animation:{duration:250}, plugins:{legend:{display:false}},
+    scales:{x:{ticks:{maxTicksLimit:8}}, y:{beginAtZero:true, suggestedMax:120, title:{display:true, text:'req/menit'}}}}});
+const gauge = new Chart($('cGauge'), {type:'doughnut',
+  data:{datasets:[{data:[100,0], backgroundColor:[C.ok, '#13203a'], borderWidth:0, circumference:180, rotation:270, cutout:'78%'}]},
+  options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{enabled:false}}, animation:{duration:400}}});
+const JENIS = ['DDoS / Flooding','Brute Force Login','Eksfiltrasi Data','Anomali Lain'];
+const typeC = new Chart($('cType'), {type:'doughnut',
+  data:{labels:JENIS, datasets:[{data:[0,0,0,0], backgroundColor:[C.crit,C.warn,C.vio,C.acc], borderColor:'#0e1729', borderWidth:3}]},
+  options:{responsive:true, maintainAspectRatio:false, cutout:'62%', plugins:{legend:{position:'right', labels:{boxWidth:10, font:{size:11}}}}}});
+const sevC = new Chart($('cSev'), {type:'bar',
+  data:{labels:['Sedang','Tinggi','Kritis'], datasets:[{data:[0,0,0], backgroundColor:[C.warn,C.high,C.crit], borderRadius:6}]},
+  options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true, ticks:{precision:0}}, x:{grid:{display:false}}}}});
+const ipC = new Chart($('cIp'), {type:'bar',
+  data:{labels:[], datasets:[{data:[], backgroundColor:C.high, borderRadius:5}]},
+  options:{indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{x:{beginAtZero:true, ticks:{precision:0}}, y:{ticks:{font:{family:"'JetBrains Mono', monospace", size:10}}, grid:{display:false}}}}});
+
+// ---------- Status ----------
+let S;
+function awal(){
+  S = {ev:0, req:0, an:0, crit:0, blk:new Set(), score:100, ms:[], jenis:{}, sev:{Sedang:0,Tinggi:0,Kritis:0}, ip:{}, log:[], ctl:{}, terakhir:null};
+}
+awal();
+const KONTROL = [
+  ['DSS05.01','Proteksi malware & lalu lintas berbahaya','DDoS / Flooding'],
+  ['DSS05.02','Keamanan jaringan & konektivitas (IP luar/VPN)','__luar'],
+  ['DSS05.04','Identitas & akses logis (gagal login)','Brute Force Login'],
+  ['DSS05.06','Perlindungan data & dokumen sensitif','Eksfiltrasi Data'],
+  ['DSS05.07','Pemantauan kerentanan & insiden keamanan','__semua'],
+];
+function tindakan(h, e){
+  if (e && S.blk.has(e.ip)) return 'Ditolak firewall (IP sudah diblokir)';
+  if (h.tingkat === 'Sedang') return 'Rate limit + pantau';
+  if (h.jenis === 'Brute Force Login') return 'Kunci akun + blokir IP';
+  if (h.jenis === 'Eksfiltrasi Data') return 'Putus sesi + blokir IP';
+  return 'Blokir IP di firewall';
+}
+const fmt = n => n.toLocaleString('id-ID');
+const rata = a => { if (!a.length) return 0; const m = a.reduce((x, y) => x + y, 0) / a.length; return m < 1 ? '< 1' : m < 10 ? m.toFixed(1).replace('.', ',') : Math.round(m); };
+
+function render(){
+  const a = S.an, ev = S.ev;
+  $('kReq').textContent = fmt(S.req); $('kEv').textContent = `${fmt(ev)} event dipantau`;
+  $('kAn').textContent = fmt(a); $('kRate').textContent = `${ev ? (100 * a / ev).toFixed(1) : 0}% dari seluruh event`;
+  $('kBlk').textContent = S.blk.size; $('kCrit').textContent = S.crit;
+  $('kMttd').textContent = S.ms.length ? rata(S.ms) + ' ms' : '– ms';
+  const sc = Math.round(S.score), col = sc >= 80 ? C.ok : sc >= 50 ? C.warn : C.crit;
+  gauge.data.datasets[0].data = [sc, 100 - sc]; gauge.data.datasets[0].backgroundColor[0] = col; gauge.update();
+  $('gVal').textContent = sc; $('gVal').style.color = col;
+  $('gTxt').textContent = sc >= 80 ? 'Postur keamanan baik' : sc >= 50 ? 'Waspada, kontrol tertekan' : 'Kritis, perlu tindakan segera';
+  const pill = $('pill'), t = S.terakhir;
+  if (t && t.anomali && t.tingkat === 'Kritis') { pill.className = 'pill crit'; pill.textContent = '● SERANGAN KRITIS'; }
+  else if (t && t.anomali) { pill.className = 'pill warn'; pill.textContent = '● WASPADA: ANOMALI'; }
+  else if (sc < 80) { pill.className = 'pill warn'; pill.textContent = '● PEMULIHAN'; }
+  else { pill.className = 'pill ok'; pill.textContent = '● SISTEM AMAN'; }
+  $('sLast').textContent = t ? t.skor : '–';
+  const top = Object.entries(S.jenis).sort((x, y) => y[1] - x[1])[0];
+  $('sTop').textContent = top ? top[0] : '–';
+  typeC.data.datasets[0].data = JENIS.map(j => S.jenis[j] || 0); typeC.update();
+  sevC.data.datasets[0].data = ['Sedang','Tinggi','Kritis'].map(k => S.sev[k]); sevC.update();
+  const ips = Object.entries(S.ip).sort((x, y) => y[1] - x[1]).slice(0, 6);
+  ipC.data.labels = ips.map(x => x[0]); ipC.data.datasets[0].data = ips.map(x => x[1]); ipC.update();
+  renderKontrol(); renderTemuan();
+}
+function renderKontrol(){
+  $('ctl').innerHTML = KONTROL.map(([k, d, key]) => {
+    const n = key === '__semua' ? S.an : key === '__luar' ? (S.ctl.luar || 0) : (S.jenis[key] || 0);
+    const krit = key === '__semua' ? S.crit : key === '__luar' ? (S.ctl.luarKrit || 0) : (S.ctl['k_' + key] || 0);
+    const st = n === 0 ? 'Efektif' : krit > 0 ? 'Kritis' : 'Perhatian';
+    return `<tr><td class="mono"><b>${k}</b></td><td>${d}</td><td class="mono">${n}</td><td><span class="st ${st}">${st === 'Perhatian' ? 'Perlu perhatian' : st}</span></td></tr>`;
+  }).join('');
+}
+function renderTemuan(){
+  const el = $('temuan');
+  if (!S.ev) { el.innerHTML = '<p>Belum ada data. Ringkasan temuan akan tersusun otomatis selama pemantauan berjalan.</p>'; return; }
+  const top = Object.entries(S.jenis).sort((x, y) => y[1] - x[1])[0];
+  const topIp = Object.entries(S.ip).sort((x, y) => y[1] - x[1])[0];
+  const p = [];
+  p.push(`<b>Kondisi:</b> dari ${fmt(S.ev)} event, ${fmt(S.an)} (${(100 * S.an / S.ev).toFixed(1)}%) terdeteksi anomali; ${S.crit} di antaranya berstatus kritis.`);
+  if (top) p.push(`<b>Ancaman dominan:</b> ${top[0]} (${top[1]} kejadian). Sumber terbanyak <span class="mono">${topIp[0]}</span> dengan ${topIp[1]} percobaan.`);
+  p.push(`<b>Respons kontrol:</b> ${S.blk.size} IP diblokir otomatis, rata-rata waktu deteksi ${rata(S.ms)} ms per event.`);
+  p.push(S.an === 0 ? '<b>Kesimpulan:</b> kontrol DSS05 berjalan efektif, tidak ada temuan.'
+    : `<b>Rekomendasi:</b> ${top && top[0] === 'Brute Force Login' ? 'terapkan MFA dan batasi percobaan login' : top && top[0] === 'Eksfiltrasi Data' ? 'terapkan DLP dan batasi volume unduhan per sesi' : 'aktifkan rate limiting dan proteksi DDoS di sisi jaringan'}; tinjau log insiden mingguan dan uji ulang kontrol setelah perbaikan.`);
+  el.innerHTML = p.map(x => `<p>${x}</p>`).join('');
+}
+function tambahFeed(e, h, aksi){
+  const tb = $('feed');
+  if (tb.querySelector('.empty')) tb.innerHTML = '';
+  const warna = h.tingkat === 'Kritis' ? C.crit : h.tingkat === 'Tinggi' ? C.high : C.warn;
+  const tr = document.createElement('tr'); tr.className = 'new';
+  tr.innerHTML = `<td class="mono">${e.waktu}</td><td class="mono">${e.ip}</td><td>${e.asal}</td><td class="mono">${e.req}</td><td class="mono">${e.gagal}</td><td class="mono">${e.vol} MB</td>
+    <td><span class="bar"><i style="width:${h.skor}%;background:${warna}"></i></span><span class="mono">${h.skor}</span></td>
+    <td>${h.jenis}</td><td><span class="sev ${h.tingkat}">${h.tingkat}</span></td><td>${aksi}</td>`;
+  tb.insertBefore(tr, tb.firstChild);
+  while (tb.children.length > 50) tb.removeChild(tb.lastChild);
+}
+
+// ---------- Siklus pemantauan ----------
+let timer = null, sibuk = false;
+async function tick(){
+  if (sibuk) return; sibuk = true;
+  try {
+    const e = buatEvent(), t0 = performance.now();
+    const h = await nilai(e);
+    S.ms.push(performance.now() - t0); if (S.ms.length > 200) S.ms.shift();
+    S.ev++; S.req += e.req; S.terakhir = h;
+    const ds = traffic.data.datasets[0];
+    traffic.data.labels.push(e.waktu); ds.data.push(e.req);
+    ds.pointRadius.push(h.anomali ? 5 : 0); ds.pointBackgroundColor.push(C.crit); ds.pointBorderColor.push(C.crit);
+    if (traffic.data.labels.length > 40) { traffic.data.labels.shift(); ds.data.shift(); ds.pointRadius.shift(); ds.pointBackgroundColor.shift(); ds.pointBorderColor.shift(); }
+    traffic.update();
+    if (h.anomali) {
+      S.an++; S.jenis[h.jenis] = (S.jenis[h.jenis] || 0) + 1; S.sev[h.tingkat]++;
+      S.ip[e.ip] = (S.ip[e.ip] || 0) + 1;
+      if (h.tingkat === 'Kritis') { S.crit++; S.ctl['k_' + h.jenis] = (S.ctl['k_' + h.jenis] || 0) + 1; }
+      if (!e.lokal) { S.ctl.luar = (S.ctl.luar || 0) + 1; if (h.tingkat === 'Kritis') S.ctl.luarKrit = (S.ctl.luarKrit || 0) + 1; }
+      const aksi = tindakan(h, e);
+      if (h.tingkat !== 'Sedang') S.blk.add(e.ip);
+      S.score = Math.max(0, S.score - {Sedang:1, Tinggi:2.5, Kritis:4}[h.tingkat]);
+      S.log.push([e.waktu, e.ip, e.asal, e.req, e.gagal, e.vol, h.skor, h.jenis, h.tingkat, aksi]);
+      tambahFeed(e, h, aksi);
+    } else S.score = Math.min(100, S.score + 1.5);
+    render();
+  } finally { sibuk = false; }
+}
+function jalan(){ clearInterval(timer); timer = setInterval(tick, 1000 / +$('spd').value); }
+$('btnRun').onclick = () => {
+  if (timer) { clearInterval(timer); timer = null; $('btnRun').textContent = '▶ Lanjutkan Pemantauan'; $('btnRun').classList.remove('stop'); }
+  else { jalan(); tick(); $('btnRun').textContent = '■ Hentikan Pemantauan'; $('btnRun').classList.add('stop'); }
+};
+$('spd').oninput = () => { $('spdv').textContent = $('spd').value; if (timer) jalan(); };
+$('btnReset').onclick = () => {
+  clearInterval(timer); timer = null; $('btnRun').textContent = '▶ Mulai Pemantauan'; $('btnRun').classList.remove('stop');
+  if (engine === 'api') fetch('api/reset?sesi=' + SESI, {method:'POST'}).catch(() => {});
+  awal(); const ds = traffic.data.datasets[0];
+  traffic.data.labels = []; ds.data = []; ds.pointRadius = []; ds.pointBackgroundColor = []; ds.pointBorderColor = []; traffic.update();
+  $('feed').innerHTML = '<tr><td colspan="10" class="empty">Data direset. Tekan Mulai Pemantauan untuk memulai lagi.</td></tr>';
+  render();
+};
+$('btnCsv').onclick = () => {
+  const head = ['Waktu','IP Sumber','Asal','Req/Menit','Gagal Login','Volume (MB)','Skor Risiko','Jenis','Tingkat','Tindakan'];
+  const csv = [head, ...S.log].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], {type:'text/csv'}));
+  a.download = 'log_insiden_siakad.csv'; a.click();
+};
+setInterval(() => $('clock').textContent = new Date().toLocaleTimeString('id-ID'), 1000);
+cekBackend().then(() => { if (location.hash === '#demo') window.__demo(60); });   // #demo: isi otomatis 60 event untuk uji
+render();
+window.__demo = async n => { for (let i = 0; i < n; i++) await tick(); };   // dipakai untuk uji otomatis
+})();
+</script>
+</body>
+</html>
