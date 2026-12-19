@@ -11,6 +11,8 @@ Deteksi anomali dengan *machine learning* (Isolation Forest) dan pemetaan kontro
 ![Chart.js](https://img.shields.io/badge/Chart.js-4.4-FF6384?logo=chartdotjs&logoColor=white)
 ![COBIT 2019](https://img.shields.io/badge/COBIT%202019-DSS05-0B5394)
 
+### 🌐 [Coba langsung: siakad.pupuri.com](https://siakad.pupuri.com) · [Dokumentasi API](https://siakad.pupuri.com/docs)
+
 ![Tampilan dashboard](docs/tampilan-dashboard.png)
 
 </div>
@@ -134,6 +136,8 @@ Buka **http://localhost:8000**, pilih skenario, lalu tekan **Mulai Pemantauan**.
 Pengguna macOS cukup klik dua kali `jalankan.command`.
 
 ## Deploy ke Server
+
+Versi live berjalan di **https://siakad.pupuri.com** sebagai kontainer Docker di belakang reverse proxy Traefik dengan sertifikat HTTPS Let's Encrypt.
 
 ```bash
 .venv/bin/uvicorn app:app --host 0.0.0.0 --port 8000
